@@ -29,7 +29,7 @@ struct FWeaponUIData
 
 	/*
 		the Unique widget class this weapon has and can be left null
-		it is useful if you want to have cool
+		it is useful if you want to have a cool cutsom UI for a specific weapon
 	*/
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TSubclassOf<UUserWidget> WeaponWidgetClass;
@@ -101,6 +101,6 @@ public:
 	TObjectPtr<UMainWeaponUI> WidgetCache;
 
 public:
-	AActor* GetActorOwner() const;
+	auto GetActorOwner() const;
 	bool DoesPlayerOwnWeapon() const;
 };

@@ -11,15 +11,15 @@ class AWeaponBase;
 class UMainWeaponUI;
 
 UCLASS()
-class AAbvaController : public APlayerController, public IGenericTeamAgentInterface, public ICrosshairOffsetProvider
+class AAbvaController : public APlayerController, public IGenericTeamAgentInterface
 {
 	GENERATED_BODY()
 	AAbvaController();
 public:
 	virtual void BeginPlay() override;
 
-	virtual void UpdateCrosshairSpread(float spread) override;
-
+	virtual void Pause() override;
+	TMulticastDelegate<void(bool)> OnPaused;
 protected:
 
 	virtual void SetGenericTeamId(const FGenericTeamId& NewTeamID);

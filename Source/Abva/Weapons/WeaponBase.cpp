@@ -7,7 +7,13 @@
 #include "Camera/CameraComponent.h"
 #include "Abva/Item/Item.h"
 #include "Abva/Item/ItemManager.h"
+#include "Abva/UI/MasterHUD.h"
 #include "WeaponData.h"
+
+auto AWeaponBase::GetActorOwner() const
+{
+	return Item->GetActorOwner();
+}
 
 AWeaponBase::AWeaponBase()
 {
@@ -89,19 +95,34 @@ void AWeaponBase::OnItemPicked()
 
 void AWeaponBase::OnWeaponPicked(const AActor* newOwner)
 {
+	if (auto pawn = Cast<APawn>(newOwner))
+	{
+		if (auto pc = Cast<APlayerController>(pawn->GetController()))
+		{
+			if (auto hud = pc->GetHUD<AMasterHUD>())
+			{
+				hud->AddWeaponWidget(this);
+			}
+		}
+	}
 }
 void AWeaponBase::OnItemThrown()
 {
+	if (auto pawn = Cast<APawn>(GetActorOwner()))
+	{
+		if (auto pc = Cast<APlayerController>(pawn->GetController()))
+		{
+			if (auto hud = pc->GetHUD<AMasterHUD>())
+			{
+				hud->RemoveWeaponWidget();
+			}
+		}
+	}
 
 }
 void AWeaponBase::Destroyed()
 {
 	Super::Destroyed();
-}
-
-AActor* AWeaponBase::GetActorOwner() const
-{
-	return Item->GetActorOwner();
 }
 
 bool AWeaponBase::DoesPlayerOwnWeapon() const

@@ -9,18 +9,44 @@
 /**
  * 
  */
+
+class UMainWeaponUI;
+class UMainPlayerUI;
+class UMainPauseUI;
+class AWeaponBase;
+
 UCLASS()
 class ABVA_API AMasterHUD : public AHUD
 {
 	GENERATED_BODY()
-	
-private:
+	AMasterHUD();
+protected:
     virtual void BeginPlay() override;
 
-public:
- 
 
+	TWeakObjectPtr<UMainWeaponUI> WeaponUI;
+
+	UPROPERTY()
+	TObjectPtr<UMainWeaponUI> DefaultWeaponUI;
+
+	UPROPERTY()
+	TObjectPtr<UMainPlayerUI> PlayerUI;
+
+	UPROPERTY()
+	TObjectPtr<UMainPauseUI> PauseUI;
+protected:
+ 
+	UPROPERTY(EditAnywhere)
+	TSubclassOf<UMainWeaponUI> WeaponUIClass;
+
+	UPROPERTY(EditAnywhere)
+	TSubclassOf<UMainPlayerUI> PlayerUIClass;
+
+	UPROPERTY(EditAnywhere)
+	TSubclassOf<UMainPauseUI> PauseUIClass;
+
+public:
     void TogglePauseMenu(bool bIsPaused);
-	
-	
+	void AddWeaponWidget(AWeaponBase* weapon);
+	void RemoveWeaponWidget();
 };

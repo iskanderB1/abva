@@ -1,0 +1,94 @@
+#include "/Engine/Public/Platform.ush"
+#include "/Engine/Private/Common.ush"
+
+// ========================================================================
+// INPUT BINDINGS
+// These map directly to your DECLARE_GLOBAL_SHADER / RDG Parameter Struct
+// ========================================================================
+Texture2D InputTexture;
+SamplerState InputSampler;
+
+float Time;
+float2 Resolution;
+
+// ========================================================================
+// SHADER FUNCTIONS
+// ========================================================================
+
+float2 crt_coords(float2 uv, float bend)
+{
+    uv -= 0.5f;
+    uv *= 2.0f;
+    uv.x *= 1.0f + pow(abs(uv.y) / bend, 2.0f);
+    uv.y *= 1.0f + pow(abs(uv.x) / bend, 2.0f);
+    
+    uv /= 2.5f;
+    return uv + 0.5f;
+}
+
+float vignette(float2 uv, float size, float smoothness, float edgeRounding)
+{
+    uv -= 0.5f;
+    uv *= size;
+    float amount = sqrt(pow(abs(uv.x), edgeRounding) + pow(abs(uv.y), edgeRounding));
+    amount = 1.0f - amount;
+    return smoothstep(0.0f, smoothness, amount);
+}
+
+float scanline(float2 uv, float lines, float speed)
+{
+    return sin(uv.y * lines + Time * speed);
+}
+
+float random(float2 uv)
+{
+    // Converted fract -> frac
+    return frac(sin(dot(uv, float2(15.5151f, 42.2561f))) * 12341.14122f * sin(Time * 0.03f));
+}
+
+float noise(float2 uv)
+{
+    float2 i = floor(uv);
+    float2 f = frac(uv);
+    
+    float a = random(i);
+    float b = random(i + float2(1.0f, 0.0f));
+    float c = random(i + float2(0.0f, 1.0f));
+    float d = random(i + float2(1.0f, 1.0f));
+    
+    float2 u = smoothstep(0.0f, 1.0f, f);
+    
+    // Converted mix -> lerp
+    return lerp(a, b, u.x) + (c - a) * u.y * (1.0f - u.x) + (d - b) * u.x * u.y;
+}
+
+// ========================================================================
+// MAIN POST-PROCESS PASS
+// ========================================================================
+
+float4 MainPS(float4 SvPosition : SV_POSITION) : SV_Target0
+{
+    // SvPosition.xy is the exact pixel coordinate. Divide by resolution to get 0..1 UV space
+    float2 uv = SvPosition.xy / Resolution;
+    
+    float2 crt_uv = crt_coords(uv, 4.0f);
+    
+    float s1 = scanline(uv, 200.0f, -10.0f);
+    float s2 = scanline(uv, 20.0f, -3.0f);
+    
+    float4 col;
+    // Standard UE macro for safe texture sampling
+    col.r = Texture2DSample(InputTexture, InputSampler, crt_uv + float2(0.0f, 0.01f)).r;
+    col.g = Texture2DSample(InputTexture, InputSampler, crt_uv).g; // Fixed from .r to .g
+    col.b = Texture2DSample(InputTexture, InputSampler, crt_uv + float2(0.0f, -0.01f)).b;
+    col.a = Texture2DSample(InputTexture, InputSampler, crt_uv).a;
+    
+    // Converted float-to-float4 broadcasts and mix to lerp
+    float scanlineCombined = s1 + s2;
+    col = lerp(col, float4(scanlineCombined, scanlineCombined, scanlineCombined, scanlineCombined), 0.05f);
+    
+    float noiseVal = noise(uv * 75.0f);
+    float4 finalColor = lerp(col, float4(noiseVal, noiseVal, noiseVal, noiseVal), 0.05f) * vignette(uv, 1.9f, 0.6f, 8.0f);
+    
+    return finalColor;
+}

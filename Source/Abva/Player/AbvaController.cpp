@@ -1,7 +1,6 @@
 #include "AbvaController.h"
 #include "AbvaPlayer.h"
 #include "Abva/Weapons/WeaponBase.h"
-#include "Abva/UI/MainWeaponUI.h"
 #include "Abva/Item/ItemManager.h"
 
 AAbvaController::AAbvaController()
@@ -22,12 +21,10 @@ void AAbvaController::BeginPlay()
 	player->ItemManager->ItemEquippedEvent.AddDynamic(this, &AAbvaController::OnWeaponPicked);
 }
 
-void AAbvaController::UpdateCrosshairSpread(float spread)
+void AAbvaController::Pause()
 {
-	if (ActiveUI.IsValid())
-	{
-		ActiveUI.Get()->UpdateCrosshairSpread(spread);
-	}
+	Super::Pause();
+	OnPaused.Broadcast(IsPaused());
 }
 
 void AAbvaController::OnWeaponPicked(int idx)
@@ -42,8 +39,10 @@ void AAbvaController::OnWeaponPicked(int idx)
 }
 void AAbvaController::AddWeaponUI(AWeaponBase* currentWeapon)
 {
-	check(IsValid(currentWeapon));
 
+	//TODO: letting the Weapon handle the widget they want to pass seems more logical
+	/*
+	check(IsValid(currentWeapon));
 	if (!IsValid(currentWeapon->WidgetCache))
 	{
 		auto& widgetClass = currentWeapon->UIData.WeaponWidgetClass;
@@ -54,7 +53,7 @@ void AAbvaController::AddWeaponUI(AWeaponBase* currentWeapon)
 			if (!IsValid(WeaponUICache))
 			{
 				check(BaseWeaponUIClass);
-				
+
 				WeaponUICache = CreateWidget<UMainWeaponUI>(this, BaseWeaponUIClass);
 				ActiveUI = WeaponUICache;
 			}
@@ -70,6 +69,7 @@ void AAbvaController::AddWeaponUI(AWeaponBase* currentWeapon)
 
 	currentWeapon->WidgetCache->BindToWeapon(currentWeapon);
 	currentWeapon->WidgetCache->AddToViewport();
+	*/
 }
 
 void AAbvaController::SetGenericTeamId(const FGenericTeamId& newTeamID)

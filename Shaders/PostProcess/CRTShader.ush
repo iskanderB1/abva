@@ -1,0 +1,105 @@
+// =========================================================================
+// REQUIRED CUSTOM NODE PINS TO ADD IN UNREAL ENGINE:
+// -------------------------------------------------------------------------
+// pin: UV (Vector2)       -> Connect to "TextureCoordinate" node
+// pin: Intensity (Scalar) -> Connect to "Scalar Parameter" (Values: 0.0 to 1.0)
+// pin: Time (Scalar)      -> Connect to "Time" node
+// pin: DummyPin (Vector4) -> Connect to "SceneTexture" node (PostProcessInput0)
+// =========================================================================
+
+float warp = 0.5; // Base CRT glass curvature
+float scan = 0.5; // Base scanline darkness
+
+float2 uv = UV;
+
+// -------------------------------------------------------------------------
+// 1. CRT SCREEN CURVATURE (WARPING)
+// -------------------------------------------------------------------------
+float2 dc = abs(0.5 - uv);
+dc *= dc;
+uv.x -= 0.5; uv.x *= 1.0 + (dc.y * (0.3 * warp)); uv.x += 0.5;
+uv.y -= 0.5; uv.y *= 1.0 + (dc.x * (0.4 * warp)); uv.y += 0.5;
+
+
+// -------------------------------------------------------------------------
+// 2. HORIZONTAL TRACKING JITTER (TEARING)
+// -------------------------------------------------------------------------
+// We generate a wave pattern that slides down the screen over time.
+float jitterVal = sin(uv.y * 30.0 + Time * 25.0) * cos(uv.y * 80.0 - Time * 10.0);
+
+// We only trigger a horizontal tear if the jitter pattern spikes past a threshold.
+// Increasing "Intensity" lowers this threshold, making tears more frequent.
+float jitterThreshold = 1.0 - (0.08 * Intensity);
+
+float shiftAmount = 0.0;
+if (abs(jitterVal) > jitterThreshold)
+{
+    // If the threshold is crossed, we generate a pseudo-random shift offset
+    // using an inline 1D sine hash based on Y-coordinate and Time.
+float randOffset = frac(sin(dot(float2(uv.y, Time), float2(12.9898, 78.233))) * 43758.5453);
+    
+    // Convert 0..1 random value to a range of -0.5..0.5 and scale it by intensity
+    shiftAmount = (randOffset - 0.5) * 0.15 * Intensity;
+}
+
+
+// -------------------------------------------------------------------------
+// 3. CHROMATIC ABERRATION (COLOR SPLITTING)
+// -------------------------------------------------------------------------
+// The maximum distance the red/blue channels will split from the green channel
+float chromaticSplit = 0.012 * Intensity;
+
+// We offset the UV coordinates for Red, Green, and Blue individually.
+// Red shifts right, Blue shifts left, Green stays in the middle of our tear.
+float2 uvRed = uv + float2(shiftAmount + chromaticSplit, 0.0);
+float2 uvGreen = uv + float2(shiftAmount, 0.0);
+float2 uvBlue = uv + float2(shiftAmount - chromaticSplit, 0.0);
+
+
+// -------------------------------------------------------------------------
+// 4. BUFFER UV TRANSFORMATION (RESIZE FIX)
+// -------------------------------------------------------------------------
+// Before we sample the memory buffer, we must convert our warped 0..1 Viewport UVs
+// into raw Buffer UVs. This is done for all three color channels.
+float2 bufferRed = ViewportUVToSceneTextureUV(uvRed, 14);
+float2 bufferGreen = ViewportUVToSceneTextureUV(uvGreen, 14);
+float2 bufferBlue = ViewportUVToSceneTextureUV(uvBlue, 14);
+
+// Sample each color channel independently from the GBuffer
+float r = SceneTextureLookup(bufferRed, 14, false).r;
+float g = SceneTextureLookup(bufferGreen, 14, false).g;
+float b = SceneTextureLookup(bufferBlue, 14, false).b;
+
+// Combine them back into a single 3-channel color
+float3 sceneColor = float3(r, g, b);
+
+
+// -------------------------------------------------------------------------
+// 5. ANALOG STATIC FUZZ (GRAIN)
+// -------------------------------------------------------------------------
+// A 2D sine-based hash that generates dynamic, random static per pixel.
+// We add "17.0" to time to prevent the seed from starting at zero.
+float staticNoise = frac(sin(dot(uv * (Time + 17.0), float2(12.9898, 78.233))) * 43758.5453);
+
+// Blend the raw white noise over our scene color depending on Intensity
+sceneColor = lerp(sceneColor, float3(staticNoise, staticNoise, staticNoise), 0.08 * Intensity);
+
+
+// -------------------------------------------------------------------------
+// 6. SCANLINES
+// -------------------------------------------------------------------------
+float pixelHeight = uv.y * View.ViewSizeAndInvSize.y;
+float scanPattern = abs(sin(pixelHeight) * 0.5 * scan);
+float3 finalRGB = lerp(sceneColor, float3(0.0, 0.0, 0.0), scanPattern);
+
+
+// -------------------------------------------------------------------------
+// 7. SMOOTH BORDER MASK (CRT FRAME)
+// -------------------------------------------------------------------------
+float borderX = smoothstep(0.0, 0.03, uv.x) * smoothstep(1.0, 0.97, uv.x);
+float borderY = smoothstep(0.0, 0.03, uv.y) * smoothstep(1.0, 0.97, uv.y);
+float borderMask = borderX * borderY;
+
+finalRGB *= borderMask;
+
+return float4(finalRGB, 1.0);

@@ -9,6 +9,7 @@ class UInputAction;
 class UAbvaMovement;
 class UItemManager;
 class AAbvaController;
+class UHealthManager;
 struct FInputActionValue;
 
 
@@ -87,7 +88,8 @@ public:
 protected://properties
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UItemManager> ItemManager;
-
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	TObjectPtr<UHealthManager> HealthManager;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
     TObjectPtr<UCameraComponent> Cam;
 

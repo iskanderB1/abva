@@ -40,7 +40,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	float Health;
 
+	UFUNCTION(BlueprintCallable)
 	void Damage(const FDamageInfo& info);
+
+	UFUNCTION(BlueprintCallable)
 	void Die(const FDamageInfo& lastDamageInfo) const;
 
 	UPROPERTY(BlueprintAssignable)

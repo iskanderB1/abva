@@ -13,6 +13,7 @@
 #include "Abva/Interaction/IInteractableItem.h"
 #include "Abva/Item/ItemManager.h"
 #include "Abva/Item/Item.h"
+#include "Abva/HealthManager/HealthManager.h"
 
 #include "ABVA/Dev/Dev.h"
 
@@ -20,6 +21,8 @@ AAbvaPlayer::AAbvaPlayer(const FObjectInitializer& initializer)
 	:Super(initializer.SetDefaultSubobjectClass<UAbvaMovement>(ACharacter::CharacterMovementComponentName))
 {
 	PrimaryActorTick.bCanEverTick = true;
+
+	HealthManager = CreateDefaultSubobject<UHealthManager>(FName("HealthManager"));
 
 	Cam = CreateDefaultSubobject<UCameraComponent>(FName("Camera"));
 	Cam->SetupAttachment(RootComponent);
